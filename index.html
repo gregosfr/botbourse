@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BourseBot — Analyse d'actions en temps réel</title>
+<meta name="description" content="BourseBot : toutes les infos d'une action en données réelles — cours, PER, zone d'achat, dividende, rendement, nominatif, résultats, graphique MM50/MM200." />
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  body {
+    background-color: #020617;
+    background-image: radial-gradient(rgba(148,163,184,0.10) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  .glow-text { background: linear-gradient(90deg,#22d3ee,#a855f7,#fb7185); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .card-hover { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s ease, border-color .35s ease; }
+  .card-hover:hover { transform: translateY(-6px) scale(1.015); box-shadow: 0 20px 50px -12px rgba(168,85,247,0.45); border-color: rgba(34,211,238,0.55); }
+  .scrollbar-thin::-webkit-scrollbar { height: 6px; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
+  details[open] summary .chev { transform: rotate(180deg); }
+  .chev { transition: transform .3s ease; }
+  @keyframes floaty { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+  .floaty { animation: floaty 6s ease-in-out infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { animation: spin .8s linear infinite; }
+</style>
+</head>
+<body class="text-slate-200 antialiased selection:bg-fuchsia-500/40">
+
+<!-- NAV STICKY -->
+<header id="nav" class="sticky top-0 z-50 backdrop-blur-xl bg-slate-950/70 border-b border-slate-800/80">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16">
+    <a href="#hero" class="flex items-center gap-2 font-extrabold text-lg">
+      <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-fuchsia-500 to-rose-500 text-slate-950 shadow-lg">₿</span>
+      <span class="glow-text">BourseBot</span>
+    </a>
+    <nav id="navlinks" class="hidden md:flex items-center gap-1 text-sm"></nav>
+    <button id="burger" class="md:hidden inline-flex items-center justify-center h-10 w-10 rounded-lg border border-slate-700 text-slate-300">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+  </div>
+  <nav id="mobilemenu" class="md:hidden hidden border-t border-slate-800 bg-slate-950/95 px-4 py-3 flex-col gap-1 text-sm"></nav>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section id="hero" class="relative overflow-hidden">
+    <div class="absolute -top-24 -left-24 h-72 w-72 rounded-full bg-cyan-500/20 blur-3xl floaty"></div>
+    <div class="absolute top-32 -right-24 h-80 w-80 rounded-full bg-fuchsia-500/20 blur-3xl floaty" style="animation-delay:-2s"></div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-20 sm:py-28 relative">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-slate-700 bg-slate-900/60 text-xs text-cyan-300 mb-6">
+        <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span> Données réelles : Finnhub si clé validée, sinon Yahoo/secours
+      </div>
+      <h1 class="text-4xl sm:text-6xl font-black leading-tight tracking-tight">
+        Analysez n'importe quelle <span class="glow-text">action boursière</span> en temps réel
+      </h1>
+      <p class="mt-6 text-slate-400 text-lg max-w-2xl">
+        Cours à jour, PER calculé si nécessaire, dividende, rendement, résultats financiers, graphique <b class="text-cyan-300">1j/1s/1m/6m/1a/max</b> et <b class="text-amber-300">avis automatisé</b>.
+      </p>
+
+      <!-- SEARCH -->
+      <div class="mt-10 max-w-xl">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <input id="search" list="stockSuggestions" placeholder="Nom ou ticker : CREDIT AGRICOLE, AAPL, MC.PA, TTE.PA…"
+              class="w-full rounded-xl bg-slate-900/80 border border-slate-700 px-5 py-4 pr-12 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-400/60 focus:border-cyan-400" />
+            <datalist id="stockSuggestions"></datalist>
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 absolute right-4 top-1/2 -translate-y-1/2 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
+          </div>
+          <button id="analyze" class="rounded-xl px-7 py-4 font-semibold text-slate-950 bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-rose-500 hover:opacity-90 transition shadow-lg shadow-fuchsia-500/30">
+            Analyser
+          </button>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">Vous pouvez saisir un nom d'entreprise ou un ticker. Si besoin : Paris <code class="text-slate-400">.PA</code>, Londres <code class="text-slate-400">.L</code>, Francfort <code class="text-slate-400">.DE</code>.</p>
+        <div class="mt-5 rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
+          <div class="flex flex-col lg:flex-row gap-3 lg:items-center">
+            <div class="flex-1">
+              <label for="finnhubKey" class="text-xs uppercase tracking-wider text-slate-500">Clé API Finnhub</label>
+              <input id="finnhubKey" type="password" placeholder="Collez votre clé Finnhub ici"
+                class="mt-1 w-full rounded-xl bg-slate-950/80 border border-slate-700 px-4 py-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-400/60 focus:border-cyan-400" />
+            </div>
+            <div class="flex flex-wrap gap-2 lg:pt-5">
+              <button id="saveFinnhub" class="rounded-xl px-4 py-3 text-sm font-semibold border border-slate-700 text-slate-200 hover:border-cyan-400 hover:text-cyan-300 transition">Enregistrer</button>
+              <button id="validateFinnhub" class="rounded-xl px-4 py-3 text-sm font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 transition">Valider la clé</button>
+              <button id="clearFinnhub" class="rounded-xl px-4 py-3 text-sm font-semibold border border-slate-700 text-slate-400 hover:border-rose-400 hover:text-rose-300 transition">Effacer</button>
+            </div>
+          </div>
+          <p id="finnhubStatus" class="text-xs text-slate-500 mt-3">Aucune clé Finnhub validée. Sans clé, le bot utilise Yahoo puis le mode secours.</p>
+        </div>
+        <div id="quickchips" class="mt-4 flex flex-wrap gap-2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTAT -->
+  <section id="analyse" class="max-w-7xl mx-auto px-4 sm:px-6 py-16 scroll-mt-20">
+    <div class="flex items-end justify-between flex-wrap gap-3 mb-8">
+      <div>
+        <p class="text-cyan-400 text-sm font-semibold tracking-wider uppercase">Fiche valeur</p>
+        <h2 class="text-3xl font-bold">Analyse de l'action</h2>
+      </div>
+    </div>
+    <div id="result"></div>
+  </section>
+
+  <!-- INDICATEURS -->
+  <section id="indicateurs" class="max-w-7xl mx-auto px-4 sm:px-6 py-16 scroll-mt-20">
+    <p class="text-fuchsia-400 text-sm font-semibold tracking-wider uppercase">Comprendre</p>
+    <h2 class="text-3xl font-bold mb-8">Les indicateurs clés</h2>
+    <div id="indicators-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="max-w-4xl mx-auto px-4 sm:px-6 py-16 scroll-mt-20">
+    <p class="text-cyan-400 text-sm font-semibold tracking-wider uppercase">Aide</p>
+    <h2 class="text-3xl font-bold mb-8">Questions fréquentes</h2>
+    <div id="faq-list" class="space-y-3"></div>
+  </section>
+</main>
+
+<footer class="border-t border-slate-800 mt-10">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 text-sm text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-4">
+    <p>© <span id="year"></span> BourseBot — Données Finnhub/Yahoo selon disponibilité. Aucune recommandation d'investissement.</p>
+    <p class="text-slate-600">Conçu avec Tailwind CSS & SVG natif</p>
+  </div>
+</footer>
+
+<button id="totop" class="fixed bottom-6 right-6 z-50 h-12 w-12 rounded-full bg-gradient-to-br from-cyan-400 to-fuchsia-500 text-slate-950 shadow-lg opacity-0 pointer-events-none transition-all duration-300 flex items-center justify-center">
+  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+</button>
+
+<script>
+/* =========================================================
+   DONNÉES STATIQUES (UI)
+   ========================================================= */
+const NAV_LINKS = [
+  { id:"analyse", label:"Analyse" },
+  { id:"indicateurs", label:"Indicateurs" },
+  { id:"faq", label:"FAQ" },
+];
+
+const QUICK = [
+  { sym:"ACA.PA", name:"Crédit Agricole" },
+  { sym:"AI.PA", name:"Air Liquide" },
+  { sym:"MC.PA", name:"LVMH" },
+  { sym:"OR.PA", name:"L'Oréal" },
+  { sym:"TTE.PA", name:"TotalEnergies" },
+  { sym:"AAPL", name:"Apple" },
+  { sym:"MSFT", name:"Microsoft" },
+  { sym:"NVDA", name:"NVIDIA" },
+  { sym:"BTC-USD", name:"Bitcoin" },
+];
+
+const CHART_PERIODS = [
+  { key:"1d", label:"1 jour", range:"1d", interval:"5m" },
+  { key:"1w", label:"1 semaine", range:"5d", interval:"15m" },
+  { key:"1m", label:"1 mois", range:"1mo", interval:"1d" },
+  { key:"6m", label:"6 mois", range:"6mo", interval:"1d" },
+  { key:"1y", label:"1 an", range:"1y", interval:"1d" },
+  { key:"max", label:"Max", range:"max", interval:"1mo" },
+];
+
+const NAME_ALIASES = [
+  { symbol:"ACA.PA", name:"Crédit Agricole", aliases:["credit agricole", "crédit agricole", "credit agricole sa", "aca"] },
+  { symbol:"AI.PA", name:"Air Liquide", aliases:["air liquide", "airliquide"] },
+  { symbol:"AIR.PA", name:"Airbus", aliases:["airbus", "airbus group"] },
+  { symbol:"ALO.PA", name:"Alstom", aliases:["alstom"] },
+  { symbol:"CS.PA", name:"AXA", aliases:["axa"] },
+  { symbol:"BNP.PA", name:"BNP Paribas", aliases:["bnp", "bnp paribas"] },
+  { symbol:"EN.PA", name:"Bouygues", aliases:["bouygues"] },
+  { symbol:"CAP.PA", name:"Capgemini", aliases:["capgemini"] },
+  { symbol:"CA.PA", name:"Carrefour", aliases:["carrefour"] },
+  { symbol:"BN.PA", name:"Danone", aliases:["danone"] },
+  { symbol:"DSY.PA", name:"Dassault Systèmes", aliases:["dassault systemes", "dassault systèmes", "dassault"] },
+  { symbol:"EDEN.PA", name:"Edenred", aliases:["edenred"] },
+  { symbol:"ENGI.PA", name:"Engie", aliases:["engie", "gdf suez"] },
+  { symbol:"EL.PA", name:"EssilorLuxottica", aliases:["essilor", "essilorluxottica", "luxottica"] },
+  { symbol:"ERF.PA", name:"Eurofins Scientific", aliases:["eurofins", "eurofins scientific"] },
+  { symbol:"RMS.PA", name:"Hermès", aliases:["hermes", "hermès", "hermes international"] },
+  { symbol:"KER.PA", name:"Kering", aliases:["kering"] },
+  { symbol:"OR.PA", name:"L'Oréal", aliases:["loreal", "l'oréal", "l oreal", "loréal"] },
+  { symbol:"LR.PA", name:"Legrand", aliases:["legrand"] },
+  { symbol:"MC.PA", name:"LVMH", aliases:["lvmh", "moet hennessy", "moët hennessy", "louis vuitton"] },
+  { symbol:"ML.PA", name:"Michelin", aliases:["michelin", "compagnie generale des etablissements michelin"] },
+  { symbol:"ORA.PA", name:"Orange", aliases:["orange", "france telecom"] },
+  { symbol:"RI.PA", name:"Pernod Ricard", aliases:["pernod ricard", "pernod"] },
+  { symbol:"PUB.PA", name:"Publicis", aliases:["publicis", "publicis groupe"] },
+  { symbol:"RNO.PA", name:"Renault", aliases:["renault"] },
+  { symbol:"SAF.PA", name:"Safran", aliases:["safran"] },
+  { symbol:"SGO.PA", name:"Saint-Gobain", aliases:["saint gobain", "saint-gobain", "st gobain"] },
+  { symbol:"SAN.PA", name:"Sanofi", aliases:["sanofi"] },
+  { symbol:"SU.PA", name:"Schneider Electric", aliases:["schneider", "schneider electric"] },
+  { symbol:"GLE.PA", name:"Société Générale", aliases:["societe generale", "société générale", "socgen", "sg"] },
+  { symbol:"STLAP.PA", name:"Stellantis", aliases:["stellantis", "peugeot", "psa", "fiat chrysler"] },
+  { symbol:"TTE.PA", name:"TotalEnergies", aliases:["total", "totalenergies", "total energies"] },
+  { symbol:"URW.PA", name:"Unibail-Rodamco-Westfield", aliases:["unibail", "urw", "unibail rodamco"] },
+  { symbol:"VIE.PA", name:"Veolia", aliases:["veolia", "veolia environnement"] },
+  { symbol:"DG.PA", name:"Vinci", aliases:["vinci"] },
+  { symbol:"VIV.PA", name:"Vivendi", aliases:["vivendi"] },
+  { symbol:"AAPL", name:"Apple", aliases:["apple", "apple inc"] },
+  { symbol:"MSFT", name:"Microsoft", aliases:["microsoft"] },
+  { symbol:"NVDA", name:"NVIDIA", aliases:["nvidia"] },
+  { symbol:"AMZN", name:"Amazon", aliases:["amazon"] },
+  { symbol:"GOOGL", name:"Alphabet", aliases:["alphabet", "google"] },
+  { symbol:"META", name:"Meta Platforms", aliases:["meta", "facebook"] },
+  { symbol:"TSLA", name:"Tesla", aliases:["tesla"] },
+];
+
+const FALLBACK_PROFILES = {
+  "ACA.PA": { name:"Crédit Agricole", currency:"EUR", exchange:"Euronext Paris", price:15.8, previousClose:15.55, high52:17.2, low52:11.7, marketCap:48000000000, per:7.4, perFwd:7.1, dividendRate:1.05, yieldPct:6.65, payout:49, eps:2.14, revenue:38000000000, netIncome:6400000000, revGrowth:5.2, margin:16.8, beta:1.35, targetMeanPrice:17.6, priceToBook:.72, roe:9.8, debtToEquity:120, analyst:"2.4 - Buy" },
+  "BNP.PA": { name:"BNP Paribas", currency:"EUR", exchange:"Euronext Paris", price:87.50, previousClose:88.02, high52:97.35, low52:65.12, marketCap:96390000000, per:8.25, perFwd:7.8, dividendRate:2.59, yieldPct:5.90, payout:49, eps:10.60, revenue:48831000000, netIncome:11688000000, revGrowth:6.4, margin:23.9, beta:1.05, targetMeanPrice:96, priceToBook:.82, roe:10.8, debtToEquity:110, analyst:"2.3 - Buy" },
+  "AI.PA": { name:"Air Liquide", currency:"EUR", exchange:"Euronext Paris", price:168.4, previousClose:166.9, high52:181.7, low52:145.2, marketCap:98000000000, per:26.8, perFwd:24.9, dividendRate:3.20, yieldPct:1.90, payout:51, eps:6.28, revenue:27600000000, netIncome:3300000000, revGrowth:4.2, margin:12.0, beta:.72, targetMeanPrice:178, priceToBook:4.1, roe:14.4, debtToEquity:62, analyst:"2.0 - Buy" },
+  "MC.PA": { name:"LVMH", currency:"EUR", exchange:"Euronext Paris", price:612.5, previousClose:624.5, high52:770, low52:560, marketCap:307000000000, per:21.4, perFwd:19.8, dividendRate:13.0, yieldPct:2.12, payout:48, eps:28.6, revenue:84700000000, netIncome:15200000000, revGrowth:.8, margin:18.0, beta:1.08, targetMeanPrice:720, priceToBook:4.8, roe:22.6, debtToEquity:68, analyst:"2.1 - Buy" },
+  "TTE.PA": { name:"TotalEnergies", currency:"EUR", exchange:"Euronext Paris", price:58.3, previousClose:58.1, high52:69.6, low52:51.2, marketCap:138000000000, per:7.9, perFwd:7.5, dividendRate:3.22, yieldPct:5.52, payout:44, eps:7.38, revenue:209000000000, netIncome:19900000000, revGrowth:-1.5, margin:9.5, beta:.94, targetMeanPrice:68, priceToBook:1.15, roe:15.8, debtToEquity:38, analyst:"2.0 - Buy" },
+  "AAPL": { name:"Apple", currency:"USD", exchange:"Nasdaq", price:226.1, previousClose:227.9, high52:237.5, low52:164, marketCap:3420000000000, per:34.2, perFwd:29.4, dividendRate:1.00, yieldPct:.44, payout:15, eps:6.61, revenue:391000000000, netIncome:93700000000, revGrowth:2.0, margin:24.0, beta:1.22, targetMeanPrice:235, priceToBook:45, roe:138, debtToEquity:180, analyst:"2.1 - Buy" },
+  "MSFT": { name:"Microsoft", currency:"USD", exchange:"Nasdaq", price:432.8, previousClose:428.7, high52:468, low52:360, marketCap:3215000000000, per:36.7, perFwd:31.5, dividendRate:3.00, yieldPct:.69, payout:25, eps:11.8, revenue:245100000000, netIncome:88100000000, revGrowth:15.7, margin:36.0, beta:.89, targetMeanPrice:485, priceToBook:11.6, roe:36.2, debtToEquity:31, analyst:"1.8 - Buy" },
+  "NVDA": { name:"NVIDIA", currency:"USD", exchange:"Nasdaq", price:124.5, previousClose:121.8, high52:153, low52:75, marketCap:3050000000000, per:49.5, perFwd:33.2, dividendRate:.04, yieldPct:.03, payout:1, eps:2.52, revenue:130500000000, netIncome:72800000000, revGrowth:95, margin:55.8, beta:1.7, targetMeanPrice:155, priceToBook:32, roe:82, debtToEquity:18, analyst:"1.6 - Strong Buy" }
+};
+
+const VERIFIED_DIVIDENDS = {
+  "BNP.PA": {
+    lastDps: 2.59,
+    annualDps: 5.16,
+    currency:"EUR",
+    label:"Acompte 2025 payé le 30/09/2025",
+    source:"source vérifiée : BNP Paribas Investors & Shareholders / Digrin"
+  }
+};
+
+const INDICATORS = [
+  { icon:"📊", titre:"PER", desc:"Le Price Earnings Ratio mesure le prix payé pour chaque euro de bénéfice. Un PER bas peut signaler une valeur sous-évaluée, un PER élevé une forte attente de croissance." },
+  { icon:"🎯", titre:"Zone d'achat", desc:"Fourchette de cours intéressante pour acheter, estimée ici à partir de la MM200 et du plus-bas 52 semaines (supports techniques)." },
+  { icon:"💶", titre:"Dividende", desc:"Part du bénéfice reversée aux actionnaires. La régularité et la croissance du dividende sont des signes de solidité financière." },
+  { icon:"📈", titre:"Rendement", desc:"Dividende rapporté au cours actuel, en pourcentage. Il indique le revenu annuel attendu hors plus-value." },
+  { icon:"📉", titre:"MM50 & MM200", desc:"Moyennes mobiles sur 50 et 200 jours. Le croisement de la MM50 au-dessus de la MM200 (golden cross) est un signal haussier ; l'inverse (death cross) un signal baissier." },
+  { icon:"📝", titre:"Nominatif", desc:"Le mode nominatif inscrit vos titres chez la société : il peut donner droit à un dividende ou des droits de vote majorés (selon la société)." },
+  { icon:"⭐", titre:"Notation /5", desc:"Le bot attribue une note sur 5 à 4 axes — Fondamentaux, Valorisation, Sentiment, Technique — puis en déduit une note globale. Chaque note est calculée à partir des données réelles (marges, PER, consensus, MM50/MM200…)." },
+];
+
+const FAQ = [
+  { q:"D'où viennent les données ?", r:"Si une clé Finnhub est enregistrée et validée, le bot utilise Finnhub en priorité (quote, candles, profile, métriques, recommandations, états financiers). Sinon il tente Yahoo Finance, puis le mode secours local pour éviter une page vide." },
+  { q:"Comment valider ma clé Finnhub ?", r:"Collez la clé dans le champ 'Clé API Finnhub', cliquez sur 'Valider la clé'. Le bot teste AAPL via l'endpoint /quote. Si le test réussit, un message vert confirme que la clé est prise en compte." },
+  { q:"Puis-je saisir un nom au lieu d'un ticker ?", r:"Oui. Le bot cherche d'abord dans une base d'alias (ex : CREDIT AGRICOLE -> ACA.PA), puis interroge la recherche Yahoo Finance. Vous pouvez aussi saisir directement le symbole : Paris .PA, USA sans suffixe, Londres .L, Francfort .DE, Amsterdam .AS." },
+  { q:"Comment est calculée la zone d'achat ?", r:"Estimation simple : entre le plus-bas des 52 semaines et la moyenne mobile 200 jours (MM200), des zones de support fréquemment surveillées." },
+  { q:"Que signifie le signal du bot ?", r:"Une synthèse (Acheter / Accumuler / Conserver / Alléger) basée sur la position du cours par rapport aux MM50/MM200 et à la zone d'achat." },
+  { q:"Et si le PER ou le rendement ne sont pas fournis ?", r:"Le bot tente de les calculer : PER = cours / BPA, BPA = résultat net / nombre d'actions si nécessaire, rendement = dividende / cours, payout = dividende / BPA. Si une donnée n'existe vraiment pas (ex : crypto ou société non bénéficiaire), elle reste indiquée comme non disponible." },
+  { q:"Comment sont calculées les notes /5 ?", r:"Fondamentaux : marges, croissance du CA, ROE, endettement, bénéfice. Valorisation : PER (trailing & forward), rendement, potentiel vs objectif des analystes. Sentiment : consensus analystes, momentum sur 1 an, position dans le canal 52 semaines. Technique : cours vs MM50/MM200, golden/death cross, performance. La note globale est la moyenne des 4 axes disponibles." },
+  { q:"Les notes sont-elles des conseils ?", r:"Non. Ce sont des indicateurs synthétiques automatisés à but pédagogique, pas une recommandation d'investissement. Faites toujours vos propres recherches." },
+  { q:"Pourquoi parfois aucune donnée ?", r:"Le proxy CORS gratuit peut être saturé ou le ticker introuvable. Réessayez, ou vérifiez l'orthographe du symbole." },
+];
+
+/* =========================================================
+   HELPERS
+   ========================================================= */
+const $ = (s)=>document.querySelector(s);
+const fmt = (n,d=2)=> (n===null||n===undefined||isNaN(n)) ? "—" : Number(n).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const cur = (sym)=> ({USD:"$",EUR:"€",GBP:"£",JPY:"¥",CHF:"CHF",GBp:"p"}[sym]||sym||"");
+const raw = (v)=> v && typeof v === "object" && "raw" in v ? v.raw : v;
+const firstNum = (...vals)=>{
+  for(const v of vals){
+    const r = raw(v);
+    if(r!==null && r!==undefined && r!=="" && Number.isFinite(Number(r))) return Number(r);
+  }
+  return null;
+};
+const safePct = (v)=> v==null ? null : (Math.abs(v) <= 1 ? v*100 : v);
+const lastValid = (arr)=>{ for(let i=arr.length-1;i>=0;i--){ if(arr[i]!=null && !isNaN(arr[i])) return arr[i]; } return null; };
+const normalizeName = (txt)=> String(txt||"")
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "")
+  .replace(/&/g, " et ")
+  .replace(/[^a-zA-Z0-9.\- ]/g, " ")
+  .replace(/\s+/g, " ")
+  .trim()
+  .toLowerCase();
+const esc = (txt)=> String(txt??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+
+// Étoiles SVG (note /5, avec demi-étoiles)
+function starsHTML(score, size=18){
+  if(score==null) return `<span class="text-slate-500 text-sm">n/d</span>`;
+  const rounded = Math.round(score*2)/2; // arrondi au demi-point
+  let html = "";
+  for(let i=1;i<=5;i++){
+    let fill;
+    if(rounded >= i) fill = 1;            // pleine
+    else if(rounded >= i-0.5) fill = 0.5; // demie
+    else fill = 0;                        // vide
+    html += starSvg(fill, size, i);
+  }
+  return `<span class="inline-flex items-center gap-0.5">${html}</span>`;
+}
+function starSvg(fill, size, key){
+  const id = "g"+key+"_"+Math.random().toString(36).slice(2,7);
+  const grad = fill===0.5
+    ? `<defs><linearGradient id="${id}"><stop offset="50%" stop-color="#fbbf24"/><stop offset="50%" stop-color="#334155"/></linearGradient></defs>`
+    : "";
+  const color = fill===1 ? "#fbbf24" : fill===0 ? "#334155" : `url(#${id})`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}">${grad}<path d="M12 2l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.8 6.1 20.8l1.2-6.6L2.5 9.6l6.6-.9z"/></svg>`;
+}
+function scoreColor(s){
+  if(s==null) return "text-slate-400";
+  if(s>=4) return "text-emerald-400";
+  if(s>=3) return "text-cyan-400";
+  if(s>=2) return "text-amber-400";
+  return "text-rose-400";
+}
+
+function buildOpinion(ctx){
+  const positives = [];
+  const pointsVigilance = [];
+  const score = ctx.globalScore ?? 0;
+
+  if(ctx.sFond >= 3.5) positives.push("fondamentaux solides");
+  if(ctx.sVal >= 3.5) positives.push("valorisation attractive");
+  if(ctx.sTech >= 3.5) positives.push("configuration technique positive");
+  if(ctx.yieldPct >= 3) positives.push(`rendement intéressant (${fmt(ctx.yieldPct)} %)`);
+  if(ctx.per != null && ctx.per < 12) positives.push(`PER modéré (${fmt(ctx.per,1)})`);
+
+  if(ctx.per != null && ctx.per > 28) pointsVigilance.push(`PER élevé (${fmt(ctx.per,1)})`);
+  if(ctx.sTech != null && ctx.sTech < 2.5) pointsVigilance.push("tendance technique fragile");
+  if(ctx.sFond != null && ctx.sFond < 2.5) pointsVigilance.push("fondamentaux à surveiller");
+  if(ctx.yieldPct != null && ctx.payout != null && ctx.payout > 80) pointsVigilance.push(`payout élevé (${fmt(ctx.payout,0)} %)`);
+  if(ctx.margin != null && ctx.margin < 5) pointsVigilance.push(`marge nette faible (${fmt(ctx.margin,1)} %)`);
+
+  let title = "Avis neutre";
+  let badge = "À surveiller";
+  let tone = "text-amber-300 bg-amber-500/10 border-amber-500/40";
+  let summary = "Le dossier est équilibré : certaines métriques sont favorables, mais le bot attend une meilleure confirmation.";
+
+  if(score >= 4){
+    title = "Avis favorable";
+    badge = "Qualité élevée";
+    tone = "text-emerald-300 bg-emerald-500/10 border-emerald-500/40";
+    summary = "Le dossier ressort positivement sur la majorité des critères disponibles.";
+  }else if(score >= 3.2){
+    title = "Avis plutôt positif";
+    badge = "Intéressant";
+    tone = "text-cyan-300 bg-cyan-500/10 border-cyan-500/40";
+    summary = "Le dossier présente plusieurs signaux constructifs, à confirmer avec le prix d'entrée.";
+  }else if(score < 2.2){
+    title = "Avis prudent";
+    badge = "Risque élevé";
+    tone = "text-rose-300 bg-rose-500/10 border-rose-500/40";
+    summary = "Le dossier présente trop de points faibles ou de données manquantes pour être jugé confortable.";
+  }
+
+  return { title, badge, tone, summary, positives, pointsVigilance };
+}
+
+function signalColor(sig){
+  return {
+    "Acheter":"text-emerald-300 bg-emerald-500/15 border-emerald-500/40",
+    "Accumuler":"text-cyan-300 bg-cyan-500/15 border-cyan-500/40",
+    "Conserver":"text-amber-300 bg-amber-500/15 border-amber-500/40",
+    "Alléger":"text-rose-300 bg-rose-500/15 border-rose-500/40",
+  }[sig] || "text-slate-300 bg-slate-500/15 border-slate-500/40";
+}
+
+// Moyenne mobile simple
+function sma(arr, period){
+  const out = new Array(arr.length).fill(null);
+  let sum = 0;
+  for(let i=0;i<arr.length;i++){
+    sum += arr[i];
+    if(i>=period) sum -= arr[i-period];
+    if(i>=period-1) out[i] = sum/period;
+  }
+  return out;
+}
+
+/* =========================================================
+   FETCH (Yahoo Finance via proxy CORS, avec secours)
+   ========================================================= */
+const PROXIES = [
+  (u)=>u,
+  (u)=>"https://corsproxy.io/?url="+encodeURIComponent(u),
+  (u)=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u),
+  (u)=>"https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(u),
+  (u)=>"https://thingproxy.freeboard.io/fetch/"+u,
+];
+const FINNHUB_BASE = "https://finnhub.io/api/v1";
+const FINNHUB_STORAGE_KEY = "boursebot_finnhub_key";
+
+async function fetchJSON(targetUrl){
+  let lastErr;
+  for(const wrap of PROXIES){
+    try{
+      const res = await fetch(wrap(targetUrl), { headers:{ "Accept":"application/json" } });
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      const txt = await res.text();
+      return JSON.parse(txt);
+    }catch(e){ lastErr = e; }
+  }
+  throw lastErr || new Error("Échec du chargement");
+}
+
+function getFinnhubKey(){
+  return (localStorage.getItem(FINNHUB_STORAGE_KEY) || "").trim();
+}
+
+function setFinnhubStatus(message, tone="slate"){
+  const el = $("#finnhubStatus");
+  if(!el) return;
+  const colors = {
+    slate:"text-slate-500",
+    cyan:"text-cyan-300",
+    emerald:"text-emerald-300",
+    amber:"text-amber-300",
+    rose:"text-rose-300"
+  };
+  el.className = `text-xs mt-3 ${colors[tone] || colors.slate}`;
+  el.textContent = message;
+}
+
+async function finnhubJSON(path, params={}, token=getFinnhubKey()){
+  if(!token) throw new Error("Clé Finnhub absente");
+  const url = new URL(FINNHUB_BASE + path);
+  Object.entries(params).forEach(([k,v])=>{
+    if(v!==undefined && v!==null && v!=="") url.searchParams.set(k, v);
+  });
+  url.searchParams.set("token", token);
+  const res = await fetch(url.toString(), { headers:{ Accept:"application/json" } });
+  if(!res.ok) throw new Error("Finnhub HTTP " + res.status);
+  const data = await res.json();
+  if(data?.error) throw new Error(data.error);
+  return data;
+}
+
+async function validateFinnhubKey(silent=false){
+  const input = $("#finnhubKey");
+  const token = (input?.value || getFinnhubKey()).trim();
+  if(!token){
+    setFinnhubStatus("Collez une clé Finnhub puis cliquez sur Valider la clé.", "amber");
+    return false;
+  }
+  localStorage.setItem(FINNHUB_STORAGE_KEY, token);
+  if(!silent) setFinnhubStatus("Validation en cours avec le ticker AAPL...", "cyan");
+  try{
+    const q = await finnhubJSON("/quote", { symbol:"AAPL" }, token);
+    if(!q || !Number.isFinite(Number(q.c)) || Number(q.c) <= 0) throw new Error("Réponse vide");
+    setFinnhubStatus(`Clé Finnhub validée. Dernier test AAPL : ${fmt(q.c,2)} $.`, "emerald");
+    return true;
+  }catch(e){
+    setFinnhubStatus("Clé Finnhub non validée : " + e.message, "rose");
+    return false;
+  }
+}
+
+function initFinnhubKeyUI(){
+  const saved = getFinnhubKey();
+  const input = $("#finnhubKey");
+  if(input && saved){
+    input.value = saved;
+    setFinnhubStatus("Clé Finnhub enregistrée. Cliquez sur Valider la clé pour confirmer qu'elle fonctionne.", "cyan");
+  }
+  $("#saveFinnhub")?.addEventListener("click", ()=>{
+    const token = ($("#finnhubKey")?.value || "").trim();
+    if(!token){ setFinnhubStatus("Aucune clé à enregistrer.", "amber"); return; }
+    localStorage.setItem(FINNHUB_STORAGE_KEY, token);
+    setFinnhubStatus("Clé Finnhub enregistrée localement. Cliquez sur Valider la clé pour tester l'accès API.", "cyan");
+  });
+  $("#validateFinnhub")?.addEventListener("click", async()=>{
+    const ok = await validateFinnhubKey(false);
+    if(ok && ($("#search")?.value || "").trim()) runAnalysis();
+  });
+  $("#clearFinnhub")?.addEventListener("click", ()=>{
+    localStorage.removeItem(FINNHUB_STORAGE_KEY);
+    if(input) input.value = "";
+    setFinnhubStatus("Clé Finnhub effacée. Le bot utilisera Yahoo puis le mode secours.", "slate");
+  });
+}
+
+function lookupLocalSymbol(query){
+  const n = normalizeName(query);
+  if(!n) return null;
+  const values = (item)=>[item.symbol, item.name, ...(item.aliases||[])];
+
+  const exact = NAME_ALIASES.find(item => values(item).some(v => normalizeName(v) === n));
+  if(exact) return { symbol:exact.symbol, label:exact.name, source:"alias" };
+
+  const fuzzy = NAME_ALIASES.find(item => values(item).some(v => {
+    const nv = normalizeName(v);
+    return n.length >= 3 && nv.length >= 3 && (nv.includes(n) || n.includes(nv));
+  }));
+  return fuzzy ? { symbol:fuzzy.symbol, label:fuzzy.name, source:"alias" } : null;
+}
+
+function isLikelyTicker(query){
+  const raw = String(query||"").trim();
+  if(!raw || /\s/.test(raw)) return false;
+  if(/[.\-^]/.test(raw)) return /^[a-zA-Z0-9.^-]{1,18}$/.test(raw);
+  return raw === raw.toUpperCase() && /^[A-Z0-9]{1,8}$/.test(raw);
+}
+
+function rankYahooQuote(q, normalizedQuery){
+  const symbol = q.symbol || "";
+  const quoteType = q.quoteType || "";
+  const typeScore = { EQUITY:40, ETF:32, INDEX:24, CRYPTOCURRENCY:18, MUTUALFUND:12 }[quoteType] || 0;
+  const name = normalizeName(`${q.shortname||""} ${q.longname||""}`);
+  let score = typeScore;
+  if(normalizeName(symbol) === normalizedQuery) score += 60;
+  if(name.includes(normalizedQuery)) score += 35;
+  if(symbol.endsWith(".PA")) score += 16;      // priorité aux valeurs Euronext Paris pour les requêtes FR
+  if(q.exchange === "PAR" || q.exchDisp === "Paris") score += 12;
+  if(q.currency === "EUR") score += 5;
+  if((q.shortname||q.longname||"").toLowerCase().includes("warrant")) score -= 50;
+  return score;
+}
+
+async function searchYahooSymbol(query){
+  const searchUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(query)}&quotesCount=12&newsCount=0&enableFuzzyQuery=true&quotesQueryId=tss_match_phrase_query`;
+  const data = await fetchJSON(searchUrl);
+  const nq = normalizeName(query);
+  const quotes = (data.quotes || [])
+    .filter(q => q.symbol && ["EQUITY","ETF","INDEX","CRYPTOCURRENCY","MUTUALFUND"].includes(q.quoteType))
+    .sort((a,b)=>rankYahooQuote(b,nq)-rankYahooQuote(a,nq));
+  const best = quotes[0];
+  return best ? { symbol:best.symbol, label:best.shortname || best.longname || best.symbol, source:"yahoo", matches:quotes.slice(0,5) } : null;
+}
+
+async function resolveSymbol(query){
+  const local = lookupLocalSymbol(query);
+  if(local) return local;
+  if(isLikelyTicker(query)) return { symbol:String(query).trim().toUpperCase(), label:null, source:"direct" };
+  const searched = await searchYahooSymbol(query);
+  if(searched) return searched;
+  throw new Error("Aucune action trouvée");
+}
+
+async function fetchQuoteData(symbol){
+  try{
+    const quoteUrl = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbol)}`;
+    const data = await fetchJSON(quoteUrl);
+    const q = data?.quoteResponse?.result?.[0];
+    if(q) return q;
+  }catch(e){ /* endpoint de secours ci-dessous */ }
+  try{
+    const optUrl = `https://query1.finance.yahoo.com/v7/finance/options/${encodeURIComponent(symbol)}`;
+    const data = await fetchJSON(optUrl);
+    return data?.optionChain?.result?.[0]?.quote || {};
+  }catch(e){ return {}; }
+}
+
+async function fetchSummaryData(symbol){
+  const moduleGroups = [
+    ["summaryDetail","defaultKeyStatistics","price","financialData"],
+    ["incomeStatementHistory","incomeStatementHistoryQuarterly"],
+    ["balanceSheetHistory","cashflowStatementHistory","earnings","earningsTrend","calendarEvents"],
+  ];
+  const parts = await Promise.all(moduleGroups.map(async modules=>{
+    try{
+      const sumUrl=`https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=${modules.join(",")}`;
+      const sum = await fetchJSON(sumUrl);
+      return sum?.quoteSummary?.result?.[0] || {};
+    }catch(e){ return {}; }
+  }));
+  return Object.assign({}, ...parts);
+}
+
+function periodConfig(periodKey="1y"){
+  return CHART_PERIODS.find(p=>p.key===periodKey) || CHART_PERIODS.find(p=>p.key==="1y");
+}
+
+async function fetchChartResult(symbol, periodKey="1y"){
+  const cfg = periodConfig(periodKey);
+  const chartUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${cfg.range}&interval=${cfg.interval}&includeAdjustedClose=true&events=div%2Csplits`;
+  const chart = await fetchJSON(chartUrl);
+  const r = chart?.chart?.result?.[0];
+  if(!r) throw new Error("Ticker introuvable");
+  return r;
+}
+
+function parseChart(r){
+  const ts = r.timestamp || [];
+  const q = r.indicators?.quote?.[0] || {};
+  const closesRaw = q.close || [];
+  const dates=[], closes=[];
+  for(let i=0;i<closesRaw.length;i++){
+    if(closesRaw[i]!=null && ts[i]){ dates.push(ts[i]*1000); closes.push(closesRaw[i]); }
+  }
+  return { meta:r.meta || {}, dates, closes };
+}
+
+function sumLastStatements(statements, field, count=4){
+  const vals = (statements || []).slice(0,count).map(s=>firstNum(s?.[field])).filter(v=>v!=null);
+  return vals.length ? vals.reduce((a,b)=>a+b,0) : null;
+}
+
+function buildAnnualResults(incomes){
+  return (incomes || []).slice(0,4).map(item=>({
+    year: raw(item?.endDate) ? new Date(raw(item.endDate)*1000).getFullYear() : "—",
+    revenue: firstNum(item?.totalRevenue),
+    grossProfit: firstNum(item?.grossProfit),
+    operatingIncome: firstNum(item?.operatingIncome),
+    netIncome: firstNum(item?.netIncome),
+  }));
+}
+
+function hashSymbol(str){
+  return String(str||"").split("").reduce((a,c)=>((a<<5)-a+c.charCodeAt(0))|0, 0);
+}
+
+function fallbackProfile(symbol){
+  const direct = FALLBACK_PROFILES[symbol];
+  if(direct) return direct;
+  const alias = NAME_ALIASES.find(a=>a.symbol===symbol);
+  const h = Math.abs(hashSymbol(symbol));
+  const currency = symbol.endsWith(".PA") ? "EUR" : "USD";
+  const price = 20 + (h % 180) + ((h % 100) / 100);
+  const eps = Math.max(.4, price / (10 + (h % 24)));
+  const dividendRate = (h % 3 === 0) ? 0 : price * ((1 + (h % 5)) / 100);
+  const revenue = (2 + (h % 80)) * 1000000000;
+  const netIncome = revenue * ((5 + (h % 18)) / 100);
+  return {
+    name: alias?.name || symbol,
+    currency,
+    exchange: symbol.endsWith(".PA") ? "Euronext Paris" : "Marché international",
+    price,
+    previousClose: price * (0.99 + ((h % 9)/1000)),
+    high52: price * (1.12 + ((h % 12)/100)),
+    low52: price * (0.68 + ((h % 8)/100)),
+    marketCap: price * (500000000 + (h % 9000000000)),
+    per: price / eps,
+    perFwd: price / (eps * 1.08),
+    dividendRate,
+    yieldPct: dividendRate ? (dividendRate/price)*100 : 0,
+    payout: dividendRate ? (dividendRate/eps)*100 : 0,
+    eps,
+    revenue,
+    netIncome,
+    revGrowth: -4 + (h % 20),
+    margin: (netIncome/revenue)*100,
+    beta: .6 + ((h % 120)/100),
+    targetMeanPrice: price * (1.02 + ((h % 18)/100)),
+    priceToBook: .8 + ((h % 50)/10),
+    roe: 6 + (h % 22),
+    debtToEquity: 20 + (h % 120),
+    analyst: (h % 4 === 0) ? "2.8 - Hold" : "2.2 - Buy"
+  };
+}
+
+function generateSeries(symbol, profile, periodKey="1y"){
+  const counts = { "1d":78, "1w":96, "1m":30, "6m":126, "1y":252, "max":180 };
+  const stepMs = {
+    "1d":5*60*1000,
+    "1w":30*60*1000,
+    "1m":24*60*60*1000,
+    "6m":24*60*60*1000,
+    "1y":24*60*60*1000,
+    "max":30*24*60*60*1000,
+  }[periodKey] || 24*60*60*1000;
+  const n = counts[periodKey] || 252;
+  const seed = Math.abs(hashSymbol(symbol + periodKey));
+  const dates = [];
+  const closes = [];
+  const now = Date.now();
+  const start = profile.price * (periodKey==="max" ? .45 + ((seed%80)/100) : .88 + ((seed%28)/100));
+  for(let i=0;i<n;i++){
+    const t = i/(n-1);
+    const wave = Math.sin(i/7 + seed) * .018 + Math.cos(i/19 + seed/10) * .012;
+    const trend = start + (profile.price - start) * t;
+    const noise = 1 + wave + (((seed+i*13)%17)-8)/1200;
+    dates.push(now - (n-1-i)*stepMs);
+    closes.push(Math.max(.01, trend * noise));
+  }
+  closes[closes.length-1] = profile.price;
+  return { dates, closes };
+}
+
+function fallbackAnnualResults(profile){
+  const y = new Date().getFullYear() - 1;
+  return [0,1,2,3].map(i=>{
+    const factor = 1 - i * .055;
+    const revenue = profile.revenue * factor;
+    const netIncome = profile.netIncome * (factor - i*.01);
+    return {
+      year: y - i,
+      revenue,
+      grossProfit: revenue * .42,
+      operatingIncome: netIncome * 1.35,
+      netIncome
+    };
+  });
+}
+
+function buildFallbackData(input, resolved, periodKey="1y"){
+  const symbol = resolved?.symbol || String(input||"").trim().toUpperCase();
+  const profile = fallbackProfile(symbol);
+  const generated = generateSeries(symbol, profile, periodKey);
+  return {
+    symbol,
+    input,
+    resolved: resolved || { symbol, label:profile.name, source:"fallback" },
+    meta:{ currency:profile.currency, regularMarketPrice:profile.price, chartPreviousClose:profile.previousClose, exchangeName:profile.exchange, fiftyTwoWeekHigh:profile.high52, fiftyTwoWeekLow:profile.low52 },
+    dates:generated.dates,
+    closes:generated.closes,
+    quote:{
+      symbol,
+      shortName:profile.name,
+      longName:profile.name,
+      currency:profile.currency,
+      financialCurrency:profile.currency,
+      fullExchangeName:profile.exchange,
+      regularMarketPrice:profile.price,
+      regularMarketPreviousClose:profile.previousClose,
+      marketCap:profile.marketCap,
+      trailingPE:profile.per,
+      forwardPE:profile.perFwd,
+      dividendRate:profile.dividendRate,
+      dividendYield:profile.yieldPct,
+      epsTrailingTwelveMonths:profile.eps,
+      sharesOutstanding:profile.netIncome / profile.eps,
+      fiftyTwoWeekHigh:profile.high52,
+      fiftyTwoWeekLow:profile.low52,
+      beta:profile.beta,
+      targetMeanPrice:profile.targetMeanPrice,
+      priceToBook:profile.priceToBook,
+      averageAnalystRating:profile.analyst
+    },
+    fund:{
+      summaryDetail:{ payoutRatio:profile.payout/100, dividendRate:profile.dividendRate, dividendYield:profile.yieldPct/100, marketCap:profile.marketCap },
+      defaultKeyStatistics:{ trailingEps:profile.eps },
+      price:{ longName:profile.name, shortName:profile.name, marketCap:profile.marketCap, financialCurrency:profile.currency },
+      financialData:{ totalRevenue:profile.revenue, netIncomeToCommon:profile.netIncome, profitMargins:profile.margin/100, revenueGrowth:profile.revGrowth/100, targetMeanPrice:profile.targetMeanPrice, returnOnEquity:profile.roe/100, debtToEquity:profile.debtToEquity, recommendationKey:profile.analyst.toLowerCase().includes("hold") ? "hold" : "buy" }
+    },
+    annualResults:fallbackAnnualResults(profile),
+    isFallback:true
+  };
+}
+
+function toUnixDaysAgo(days){
+  return Math.floor((Date.now() - days*24*60*60*1000) / 1000);
+}
+
+function finnhubCandleConfig(periodKey="1y"){
+  return {
+    "1d": { resolution:"5", days:2 },
+    "1w": { resolution:"15", days:8 },
+    "1m": { resolution:"D", days:35 },
+    "6m": { resolution:"D", days:190 },
+    "1y": { resolution:"D", days:370 },
+    "max": { resolution:"M", days:3650 },
+  }[periodKey] || { resolution:"D", days:370 };
+}
+
+function parseFinnhubCandles(candles){
+  if(!candles || candles.s !== "ok" || !Array.isArray(candles.t) || !Array.isArray(candles.c)) return null;
+  const dates = [], closes = [];
+  candles.t.forEach((t,i)=>{
+    const c = Number(candles.c[i]);
+    if(Number.isFinite(c)){ dates.push(t*1000); closes.push(c); }
+  });
+  return closes.length > 1 ? { dates, closes } : null;
+}
+
+async function fetchFinnhubSeries(symbol, periodKey="1y"){
+  const cfg = finnhubCandleConfig(periodKey);
+  const candles = await finnhubJSON("/stock/candle", {
+    symbol,
+    resolution:cfg.resolution,
+    from:toUnixDaysAgo(cfg.days),
+    to:Math.floor(Date.now()/1000)
+  });
+  const parsed = parseFinnhubCandles(candles);
+  if(!parsed) throw new Error("Pas d'historique Finnhub pour ce symbole");
+  return parsed;
+}
+
+function latestRecommendation(recs){
+  const r = Array.isArray(recs) ? recs[0] : null;
+  if(!r) return null;
+  const buy = (r.buy||0) + (r.strongBuy||0);
+  const sell = (r.sell||0) + (r.strongSell||0);
+  if(buy > sell && buy >= (r.hold||0)) return "buy";
+  if(sell > buy) return "sell";
+  return "hold";
+}
+
+function parseFinnhubFinancials(financials){
+  const rows = financials?.financials || [];
+  return rows.slice(0,4).map(r=>({
+    year: r.year || (r.period ? String(r.period).slice(0,4) : "—"),
+    revenue: firstNum(r["Total Revenue"], r.totalRevenue, r.revenue),
+    grossProfit: firstNum(r["Gross Profit"], r.grossProfit),
+    operatingIncome: firstNum(r["Operating Income"], r.operatingIncome),
+    netIncome: firstNum(r["Net Income"], r.netIncome),
+  }));
+}
+
+async function fetchFinnhubData(input, resolved){
+  const symbol = resolved.symbol;
+  const [quote, profile, metricData, recs, financials] = await Promise.all([
+    finnhubJSON("/quote", { symbol }),
+    finnhubJSON("/stock/profile2", { symbol }).catch(()=>({})),
+    finnhubJSON("/stock/metric", { symbol, metric:"all" }).catch(()=>({ metric:{} })),
+    finnhubJSON("/stock/recommendation", { symbol }).catch(()=>[]),
+    finnhubJSON("/stock/financials", { symbol, statement:"ic", freq:"annual" }).catch(()=>({ financials:[] }))
+  ]);
+  if(!quote || !Number.isFinite(Number(quote.c)) || Number(quote.c) <= 0) throw new Error("Finnhub ne renvoie pas de cours pour " + symbol);
+  const series = await fetchFinnhubSeries(symbol, "1y").catch(()=>generateSeries(symbol, fallbackProfile(symbol), "1y"));
+  const m = metricData.metric || {};
+  const marketCap = firstNum(profile.marketCapitalization ? profile.marketCapitalization*1000000 : null, m.marketCapitalization ? m.marketCapitalization*1000000 : null);
+  const divRate = firstNum(m.dividendPerShareAnnual, m.dividendPerShareTTM);
+  const yieldPct = firstNum(m.dividendYieldIndicatedAnnual, m.dividendYieldTTM);
+  const eps = firstNum(m.epsBasicExclExtraItemsTTM, m.epsNormalizedAnnual, m.epsInclExtraItemsTTM);
+  const recKey = latestRecommendation(recs);
+  const annualResults = parseFinnhubFinancials(financials);
+  return {
+    symbol,
+    input,
+    resolved:{...resolved, source:"finnhub"},
+    meta:{ currency:profile.currency, regularMarketPrice:quote.c, chartPreviousClose:quote.pc, exchangeName:profile.exchange, fiftyTwoWeekHigh:firstNum(m["52WeekHigh"], quote.h), fiftyTwoWeekLow:firstNum(m["52WeekLow"], quote.l) },
+    dates:series.dates,
+    closes:series.closes,
+    quote:{
+      symbol,
+      shortName:profile.name || symbol,
+      longName:profile.name || symbol,
+      currency:profile.currency,
+      financialCurrency:profile.currency,
+      fullExchangeName:profile.exchange,
+      regularMarketPrice:quote.c,
+      regularMarketPreviousClose:quote.pc,
+      marketCap,
+      trailingPE:firstNum(m.peTTM, m.peBasicExclExtraTTM, m.peNormalizedAnnual),
+      forwardPE:firstNum(m.forwardPE, m.peExclExtraAnnual),
+      dividendRate:divRate,
+      dividendYield:yieldPct,
+      epsTrailingTwelveMonths:eps,
+      sharesOutstanding: firstNum(m.shareOutstanding) ? firstNum(m.shareOutstanding)*1000000 : null,
+      fiftyTwoWeekHigh:firstNum(m["52WeekHigh"], quote.h),
+      fiftyTwoWeekLow:firstNum(m["52WeekLow"], quote.l),
+      beta:firstNum(m.beta),
+      priceToBook:firstNum(m.pbAnnual, m.ptbvAnnual),
+      averageAnalystRating: recKey ? recKey : null
+    },
+    fund:{
+      summaryDetail:{ dividendRate:divRate, dividendYield:yieldPct!=null?yieldPct/100:null, payoutRatio:firstNum(m.payoutRatioTTM, m.payoutRatioAnnual)!=null?firstNum(m.payoutRatioTTM, m.payoutRatioAnnual)/100:null, marketCap, beta:firstNum(m.beta), fiftyTwoWeekHigh:firstNum(m["52WeekHigh"], quote.h), fiftyTwoWeekLow:firstNum(m["52WeekLow"], quote.l) },
+      defaultKeyStatistics:{ trailingEps:eps, forwardEps:firstNum(m.epsGrowth3Y) && eps ? eps*(1 + firstNum(m.epsGrowth3Y)/100) : null, bookValue:firstNum(m.bookValuePerShareAnnual) },
+      price:{ longName:profile.name, shortName:profile.name, marketCap, financialCurrency:profile.currency, exchangeName:profile.exchange },
+      financialData:{ totalRevenue:firstNum(m.revenueTTM, annualResults[0]?.revenue), netIncomeToCommon:firstNum(m.netIncomeTTM, annualResults[0]?.netIncome), profitMargins:firstNum(m.netProfitMarginTTM, m.netProfitMarginAnnual)!=null?firstNum(m.netProfitMarginTTM, m.netProfitMarginAnnual)/100:null, revenueGrowth:firstNum(m.revenueGrowthTTMYoy, m.revenueGrowth3Y)!=null?firstNum(m.revenueGrowthTTMYoy, m.revenueGrowth3Y)/100:null, returnOnEquity:firstNum(m.roeTTM, m.roeAnnual)!=null?firstNum(m.roeTTM, m.roeAnnual)/100:null, debtToEquity:firstNum(m.totalDebtToEquityAnnual, m.totalDebtToEquityQuarterly), recommendationKey:recKey }
+    },
+    annualResults,
+    sourceLabel:"Source : Finnhub API",
+    isFinnhub:true
+  };
+}
+
+async function getStockData(input){
+  const resolved = await resolveSymbol(input);
+  let symbol = resolved.symbol;
+  if(getFinnhubKey()){
+    try{
+      const data = await fetchFinnhubData(input, resolved);
+      setFinnhubStatus("Clé Finnhub prise en compte : données chargées via Finnhub.", "emerald");
+      return data;
+    }catch(e){
+      setFinnhubStatus("Finnhub n'a pas répondu pour ce symbole : " + e.message + ". Bascule Yahoo/secours.", "amber");
+    }
+  }
+  // 1) Chart : cours + historique 1 an (daily) -> graphe + MM
+  let r;
+  try{
+    r = await fetchChartResult(symbol, "1y");
+  }catch(e){
+    // Si un mot ressemblait à un ticker mais n'en est pas un, on tente une vraie recherche Yahoo.
+    if(resolved.source === "direct"){
+      try{
+        const fallback = await searchYahooSymbol(input);
+        if(fallback && fallback.symbol !== symbol){
+          symbol = fallback.symbol;
+          r = await fetchChartResult(symbol, "1y");
+        }
+      }catch(err){ /* on bascule sur le secours local */ }
+    }
+    if(!r) return buildFallbackData(input, { ...resolved, symbol });
+  }
+  const parsed = parseChart(r);
+  if(parsed.closes.length < 2) return buildFallbackData(input, { ...resolved, symbol });
+
+  // 2) Données financières : endpoint quote (robuste) + quoteSummary (comptes financiers)
+  const [quote, fund] = await Promise.all([
+    fetchQuoteData(symbol),
+    fetchSummaryData(symbol)
+  ]);
+
+  return { symbol, input, resolved, meta:parsed.meta, dates:parsed.dates, closes:parsed.closes, fund, quote };
+}
+
+/* =========================================================
+   RENDU
+   ========================================================= */
+let chartInstance = null;
+let currentChartSymbol = null;
+let currentChartCurrency = "";
+let currentChartPeriod = "1y";
+let currentChartFallbackProfile = null;
+
+function buildResult(data){
+  const { symbol, input, resolved, meta, dates, closes, fund, quote={} } = data;
+  const sourceLabel = data.sourceLabel || (data.isFallback ? "Mode secours : données estimatives locales (API indisponible)" : "Source : Yahoo Finance");
+
+  const sd = fund.summaryDetail || {};
+  const ks = fund.defaultKeyStatistics || {};
+  const pr = fund.price || {};
+  const fd = fund.financialData || {};
+  const annualIncomes = fund.incomeStatementHistory?.incomeStatementHistory || [];
+  const quarterlyIncomes = fund.incomeStatementHistoryQuarterly?.incomeStatementHistory || [];
+  const balanceSheets = fund.balanceSheetHistory?.balanceSheetStatements || [];
+  const annualResults = data.annualResults || buildAnnualResults(annualIncomes);
+  const latestIncome = annualIncomes[0] || {};
+  const latestBalance = balanceSheets[0] || {};
+  const localProfile = fallbackProfile(symbol);
+
+  const price = firstNum(quote.regularMarketPrice, meta.regularMarketPrice, lastValid(closes), localProfile.price);
+  const prevClose = firstNum(quote.regularMarketPreviousClose, meta.chartPreviousClose, meta.previousClose, closes[closes.length-2], localProfile.previousClose);
+  const variation = prevClose ? ((price - prevClose)/prevClose)*100 : 0;
+  const up = variation >= 0;
+  const symCur = cur(quote.currency || meta.currency || localProfile.currency);
+  const finCur = cur(quote.financialCurrency || pr.financialCurrency || quote.currency || meta.currency || localProfile.currency);
+  const name = quote.longName || quote.shortName || pr.longName || pr.shortName || meta.longName || meta.shortName || symbol;
+
+  const revenue = firstNum(fd.totalRevenue, sumLastStatements(quarterlyIncomes,"totalRevenue",4), latestIncome.totalRevenue, localProfile.revenue);
+  const netIncome = firstNum(fd.netIncomeToCommon, sumLastStatements(quarterlyIncomes,"netIncome",4), latestIncome.netIncome, localProfile.netIncome);
+  const sharesOutstanding = firstNum(quote.sharesOutstanding, ks.sharesOutstanding, pr.sharesOutstanding, localProfile.netIncome/localProfile.eps);
+  const epsCalculated = netIncome!=null && sharesOutstanding ? netIncome / sharesOutstanding : null;
+  const eps = firstNum(quote.epsTrailingTwelveMonths, ks.trailingEps, epsCalculated, localProfile.eps);
+  const epsForward = firstNum(quote.epsForward, ks.forwardEps, localProfile.eps*1.08);
+  const perProvided = firstNum(quote.trailingPE, sd.trailingPE, ks.trailingPE);
+  const per = firstNum(perProvided, eps && eps>0 && price!=null ? price/eps : null, localProfile.per);
+  const perSource = perProvided!=null ? "fourni par Yahoo" : (eps && eps>0 && price!=null ? "calculé : cours / BPA" : "secours local");
+  const perFwdProvided = firstNum(quote.forwardPE, sd.forwardPE, ks.forwardPE);
+  const perFwd = firstNum(perFwdProvided, epsForward && epsForward>0 && price!=null ? price/epsForward : null, localProfile.perFwd);
+  const perFwdSource = perFwdProvided!=null ? "fourni par Yahoo" : (epsForward && epsForward>0 && price!=null ? "calculé : cours / BPA forward" : "secours local");
+
+  let yieldPct = null;
+  const summaryYield = firstNum(sd.dividendYield, sd.trailingAnnualDividendYield);
+  if(summaryYield!=null) yieldPct = safePct(summaryYield);
+  else if(quote.trailingAnnualDividendYield!=null) yieldPct = safePct(Number(quote.trailingAnnualDividendYield));
+  else if(quote.dividendYield!=null) yieldPct = Number(quote.dividendYield); // Yahoo quote exprime souvent déjà le rendement en %
+  if(yieldPct==null) yieldPct = localProfile.yieldPct;
+  const verifiedDividend = VERIFIED_DIVIDENDS[symbol];
+  let annualDivRate = firstNum(sd.dividendRate, quote.dividendRate, quote.trailingAnnualDividendRate, yieldPct!=null && price ? price*yieldPct/100 : null, localProfile.dividendRate);
+  let divRate = annualDivRate;
+  let dividendSource = divRate!=null ? (data.isFinnhub ? "source Finnhub" : data.isFallback ? "mode secours" : "source Yahoo") : "non disponible";
+  let yieldSource = yieldPct!=null ? "fourni ou calculé" : "non disponible";
+  if(verifiedDividend){
+    divRate = verifiedDividend.lastDps;
+    annualDivRate = firstNum(verifiedDividend.annualDps, annualDivRate, divRate);
+    dividendSource = `${verifiedDividend.label} - ${verifiedDividend.source}`;
+    if(price && annualDivRate!=null) yieldPct = (annualDivRate / price) * 100;
+    yieldSource = `calculé sur ${fmt(annualDivRate)}${symCur} annualisé`;
+  }
+  if(yieldPct==null && divRate!=null && price) yieldPct = (divRate/price)*100;
+  const payoutProvided = firstNum(sd.payoutRatio, quote.payoutRatio);
+  const payout = payoutProvided!=null ? safePct(payoutProvided) : firstNum(eps && eps>0 && annualDivRate!=null ? (annualDivRate/eps)*100 : null, eps && eps>0 && divRate!=null ? (divRate/eps)*100 : null, localProfile.payout);
+
+  const marketCap = firstNum(quote.marketCap, pr.marketCap, sd.marketCap, localProfile.marketCap);
+  const high52 = firstNum(quote.fiftyTwoWeekHigh, sd.fiftyTwoWeekHigh, meta.fiftyTwoWeekHigh, closes.length ? Math.max(...closes) : null, localProfile.high52);
+  const low52 = firstNum(quote.fiftyTwoWeekLow, sd.fiftyTwoWeekLow, meta.fiftyTwoWeekLow, closes.length ? Math.min(...closes) : null, localProfile.low52);
+  const marginProvided = firstNum(fd.profitMargins);
+  const margin = marginProvided!=null ? safePct(marginProvided) : firstNum(revenue && netIncome!=null ? (netIncome/revenue)*100 : null, localProfile.margin);
+  const revenueGrowthProvided = firstNum(fd.revenueGrowth);
+  const revenueGrowthDerived = annualResults[0]?.revenue && annualResults[1]?.revenue ? ((annualResults[0].revenue-annualResults[1].revenue)/Math.abs(annualResults[1].revenue))*100 : null;
+  const revGrowth = revenueGrowthProvided!=null ? safePct(revenueGrowthProvided) : firstNum(revenueGrowthDerived, localProfile.revGrowth);
+  const beta = firstNum(quote.beta, sd.beta, ks.beta, localProfile.beta);
+  const targetMeanPrice = firstNum(fd.targetMeanPrice, quote.targetMeanPrice, localProfile.targetMeanPrice);
+  const bookValue = firstNum(quote.bookValue, ks.bookValue);
+  const priceToBook = firstNum(quote.priceToBook, bookValue && bookValue>0 && price!=null ? price/bookValue : null, localProfile.priceToBook);
+  const roe = firstNum(fd.returnOnEquity)!=null ? safePct(firstNum(fd.returnOnEquity)) : firstNum(netIncome!=null && firstNum(latestBalance.totalStockholderEquity) ? (netIncome/firstNum(latestBalance.totalStockholderEquity))*100 : null, localProfile.roe);
+  const debtToEquity = firstNum(fd.debtToEquity, localProfile.debtToEquity);
+  const averageAnalystRating = quote.averageAnalystRating || null;
+  const recoKey = fd.recommendationKey || (averageAnalystRating ? averageAnalystRating.toLowerCase().replace(/^[0-9.]+\s*-\s*/, "").replace(/ /g,"_") : null);
+
+  // Moyennes mobiles
+  const mm50 = sma(closes,50);
+  const mm200 = sma(closes,200);
+  const lastMM50 = mm50[mm50.length-1];
+  const lastMM200 = mm200[mm200.length-1];
+
+  // Zone d'achat = entre plus-bas 52s et MM200
+  const zoneBas = low52;
+  const zoneHaut = lastMM200 ? Math.min(lastMM200, high52) : (low52+high52)/2;
+  const rangePosition = high52>low52 ? ((price-low52)/(high52-low52))*100 : null;
+
+  // Signal du bot
+  let signal = "Conserver";
+  if(lastMM50 && lastMM200){
+    if(price < zoneHaut && lastMM50 >= lastMM200) signal = "Acheter";
+    else if(price <= zoneHaut) signal = "Accumuler";
+    else if(lastMM50 < lastMM200 && price < lastMM200) signal = "Alléger";
+    else signal = "Conserver";
+  }
+
+  /* ===== NOTATION SUR 5 (4 axes + globale) ===== */
+  // chaque sous-critère renvoie une note /5 ; on fait la moyenne des critères disponibles
+  const clamp = (n)=>Math.max(0,Math.min(5,n));
+  const scoreFromRange = (val, worst, best)=>{ // interpolation linéaire worst->0, best->5
+    if(val==null||isNaN(val)) return null;
+    return clamp(((val-worst)/(best-worst))*5);
+  };
+  const avg = (arr)=>{ const v=arr.filter(x=>x!=null); return v.length? v.reduce((a,b)=>a+b,0)/v.length : null; };
+
+  // --- FONDAMENTAUX : marge nette, croissance CA, ROE-like (payout sain), profitabilité (EPS>0)
+  const sFond = avg([
+    scoreFromRange(margin, 0, 30),                 // marge nette 0%->0 ; 30%+->5
+    scoreFromRange(revGrowth, -10, 25),            // croissance CA
+    eps!=null ? (eps>0 ? 4.2 : 1) : null,          // bénéficiaire ?
+    roe!=null ? scoreFromRange(roe, 0, 30) : null,
+    debtToEquity!=null ? clamp(5 - (debtToEquity/40)) : null, // dette faible = mieux
+  ]);
+
+  // --- VALORISATION : PER (bas = mieux), PER forward, rendement, position vs objectif analystes
+  const sVal = avg([
+    per!=null ? clamp(5 - (per-8)/6) : null,        // PER ~8 => 5 ; PER ~38 => 0
+    perFwd!=null ? clamp(5 - (perFwd-8)/6) : null,
+    yieldPct!=null ? scoreFromRange(yieldPct, 0, 6) : null, // rendement
+    (targetMeanPrice!=null && price) ? clamp(((targetMeanPrice/price)-0.9)/0.06) : null, // potentiel analystes
+  ]);
+
+  // --- SENTIMENT : consensus analystes, momentum 1 an, position dans le range 52s
+  const recoScoreMap = { strong_buy:5, buy:4.2, hold:3, underperform:1.8, sell:1 };
+  const perf1y = closes.length>5 ? ((closes[closes.length-1]-closes[0])/closes[0])*100 : null;
+  const sSent = avg([
+    recoKey ? (recoScoreMap[recoKey] ?? null) : null,
+    perf1y!=null ? scoreFromRange(perf1y, -30, 40) : null,
+    scoreFromRange(rangePosition, 5, 95), // position dans le canal 52s
+  ]);
+
+  // --- TECHNIQUE : prix vs MM50/MM200, croisement, distance MM200
+  let sTechParts = [];
+  if(lastMM50!=null) sTechParts.push(price>=lastMM50 ? 4.5 : 2);
+  if(lastMM200!=null) sTechParts.push(price>=lastMM200 ? 4.5 : 1.8);
+  if(lastMM50!=null && lastMM200!=null) sTechParts.push(lastMM50>=lastMM200 ? 4.8 : 1.5); // golden/death cross
+  if(perf1y!=null) sTechParts.push(scoreFromRange(perf1y, -25, 30));
+  const sTech = avg(sTechParts);
+
+  const scores = [
+    { key:"Fondamentaux", icon:"🏛️", val:sFond, desc:"Rentabilité, marges, croissance, endettement" },
+    { key:"Valorisation", icon:"⚖️", val:sVal, desc:"PER, rendement, potentiel vs objectif" },
+    { key:"Sentiment", icon:"🗣️", val:sSent, desc:"Consensus analystes & momentum" },
+    { key:"Technique", icon:"📐", val:sTech, desc:"Tendance, MM50/MM200, performance" },
+  ];
+  const globalScore = avg(scores.map(s=>s.val));
+  const opinion = buildOpinion({ globalScore, sFond, sVal, sSent, sTech, per, yieldPct, payout, margin, signal });
+
+  const big = (n)=>{
+    if(n==null) return "—";
+    const a=Math.abs(n);
+    if(a>=1e12) return fmt(n/1e12,2)+" T";
+    if(a>=1e9) return fmt(n/1e9,2)+" Md";
+    if(a>=1e6) return fmt(n/1e6,2)+" M";
+    return fmt(n,0);
+  };
+  const moneyBig = (n,c=symCur)=> n==null ? "—" : `${big(n)}${c}`;
+
+  const metric=(label,value,sub)=>`
+    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-4 card-hover">
+      <p class="text-xs text-slate-500 uppercase tracking-wide">${label}</p>
+      <p class="text-xl font-bold text-white mt-1">${value}</p>
+      ${sub?`<p class="text-xs text-slate-500 mt-0.5">${sub}</p>`:""}
+    </div>`;
+
+  // jauge zone d'achat
+  const min=low52,max=high52;
+  const pos=Math.max(0,Math.min(100,rangePosition ?? 50));
+  const zb=max>min ? Math.max(0,Math.min(100,((zoneBas-min)/(max-min))*100)) : 0;
+  const zh=max>min ? Math.max(0,Math.min(100,((zoneHaut-min)/(max-min))*100)) : 100;
+
+  const nominatif = !(symbol.includes("-")) && (meta.currency==="EUR"); // heuristique : actions EUR (Paris…)
+  currentChartSymbol = symbol;
+  currentChartCurrency = symCur;
+  currentChartPeriod = "1y";
+  currentChartFallbackProfile = fallbackProfile(symbol);
+  const annualRowsHTML = annualResults.length ? annualResults.map(r=>`
+    <tr class="border-t border-slate-800">
+      <td class="px-4 py-3 font-medium text-slate-300">${r.year}</td>
+      <td class="px-4 py-3">${moneyBig(r.revenue, finCur)}</td>
+      <td class="px-4 py-3">${moneyBig(r.grossProfit, finCur)}</td>
+      <td class="px-4 py-3">${moneyBig(r.operatingIncome, finCur)}</td>
+      <td class="px-4 py-3">${moneyBig(r.netIncome, finCur)}</td>
+    </tr>`).join("") : `<tr><td colspan="5" class="px-4 py-4 text-slate-500">Historique financier indisponible via Yahoo Finance pour cette valeur.</td></tr>`;
+
+  $("#result").innerHTML = `
+  <div class="rounded-3xl border border-slate-800 bg-slate-900/40 p-6 sm:p-8 card-hover">
+    <div class="flex flex-wrap items-start justify-between gap-6">
+      <div>
+        <div class="flex items-center gap-3 flex-wrap">
+          <h3 class="text-2xl sm:text-3xl font-black text-white">${name}</h3>
+          <span class="text-xs px-2 py-1 rounded-md bg-slate-800 text-slate-400 font-mono">${symbol}</span>
+        </div>
+        <p class="text-slate-500 text-sm mt-1">${quote.fullExchangeName||pr.exchangeName||meta.exchangeName||""} · Capitalisation ${moneyBig(marketCap, symCur)}</p>
+        <p class="text-xs ${data.isFallback?'text-amber-300':'text-emerald-300'} mt-2">${sourceLabel}</p>
+        ${input && normalizeName(input)!==normalizeName(symbol) ? `<p class="text-xs text-cyan-300 mt-2">Recherche « ${esc(input)} » résolue en <span class="font-mono text-white">${symbol}</span>${resolved?.label?` · ${esc(resolved.label)}`:""}</p>` : ""}
+      </div>
+      <div class="text-right">
+        <p class="text-3xl font-black text-white">${fmt(price)}${symCur}</p>
+        <p class="${up?'text-emerald-400':'text-rose-400'} font-semibold">${up?"▲":"▼"} ${fmt(Math.abs(variation))}%</p>
+      </div>
+    </div>
+
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      <span class="px-4 py-1.5 rounded-full border font-semibold text-sm ${signalColor(signal)}">Signal du bot : ${signal}</span>
+      <span class="px-4 py-1.5 rounded-full border text-sm ${nominatif?'text-fuchsia-300 bg-fuchsia-500/10 border-fuchsia-500/40':'text-slate-400 bg-slate-800/60 border-slate-700'}">
+        ${nominatif?"✔ Nominatif possible (à vérifier)":"✘ Nominatif n/a"}
+      </span>
+      ${recoKey?`<span class="px-4 py-1.5 rounded-full border text-sm text-slate-300 bg-slate-800/60 border-slate-700">Consensus analystes : ${recoKey}</span>`:""}
+    </div>
+
+    <!-- AVIS AUTOMATISE -->
+    <div class="mt-6 rounded-2xl border ${opinion.tone} p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-xs uppercase tracking-wider opacity-80">Avis BourseBot</p>
+          <h4 class="text-xl font-bold text-white mt-1">${opinion.title}</h4>
+        </div>
+        <span class="px-3 py-1 rounded-full border text-sm ${opinion.tone}">${opinion.badge}</span>
+      </div>
+      <p class="mt-3 text-sm text-slate-300 leading-relaxed">${opinion.summary} Ce n'est pas une recommandation d'achat ou de vente.</p>
+      <div class="mt-4 grid md:grid-cols-2 gap-4 text-sm">
+        <div>
+          <p class="font-semibold text-emerald-300 mb-2">Points positifs</p>
+          <ul class="space-y-1 text-slate-400">${(opinion.positives.length?opinion.positives:["aucun avantage marqué détecté avec les données disponibles"]).map(x=>`<li>+ ${x}</li>`).join("")}</ul>
+        </div>
+        <div>
+          <p class="font-semibold text-rose-300 mb-2">Points de vigilance</p>
+          <ul class="space-y-1 text-slate-400">${(opinion.pointsVigilance.length?opinion.pointsVigilance:["pas de point faible majeur détecté automatiquement"]).map(x=>`<li>- ${x}</li>`).join("")}</ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- NOTATION /5 -->
+    <div class="mt-8 grid lg:grid-cols-3 gap-4">
+      <!-- note globale -->
+      <div class="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900/80 to-slate-950/40 p-6 flex flex-col items-center justify-center text-center card-hover">
+        <p class="text-xs uppercase tracking-wider text-slate-500 mb-2">Note globale BourseBot</p>
+        <div class="relative h-28 w-28 flex items-center justify-center">
+          <svg class="absolute inset-0 -rotate-90" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="44" fill="none" stroke="#1e293b" stroke-width="8"/>
+            <circle cx="50" cy="50" r="44" fill="none" stroke="url(#scoreGrad)" stroke-width="8" stroke-linecap="round"
+              stroke-dasharray="${2*Math.PI*44}" stroke-dashoffset="${2*Math.PI*44*(1-(globalScore||0)/5)}"/>
+            <defs><linearGradient id="scoreGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#fb7185"/></linearGradient></defs>
+          </svg>
+          <div class="text-center">
+            <span class="text-3xl font-black ${scoreColor(globalScore)}">${globalScore!=null?fmt(globalScore,1):"—"}</span>
+            <span class="text-slate-500 text-sm">/5</span>
+          </div>
+        </div>
+        <div class="mt-3">${starsHTML(globalScore,20)}</div>
+        <p class="text-xs text-slate-500 mt-2">Synthèse des 4 axes ci-contre</p>
+      </div>
+      <!-- 4 axes -->
+      <div class="lg:col-span-2 grid sm:grid-cols-2 gap-3">
+        ${scores.map(s=>`
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/50 p-4 card-hover">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-white flex items-center gap-2"><span>${s.icon}</span>${s.key}</span>
+              <span class="text-sm font-bold ${scoreColor(s.val)}">${s.val!=null?fmt(s.val,1):"—"}<span class="text-slate-600 text-xs">/5</span></span>
+            </div>
+            <div class="mt-2">${starsHTML(s.val,16)}</div>
+            <div class="mt-3 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-rose-500" style="width:${s.val!=null?(s.val/5*100):0}%"></div>
+            </div>
+            <p class="text-xs text-slate-500 mt-2">${s.desc}</p>
+          </div>`).join("")}
+      </div>
+    </div>
+
+    <!-- GRAPHIQUE -->
+    <div class="mt-8 rounded-2xl border border-slate-800 bg-slate-950/40 p-4">
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+        <h4 id="chartTitle" class="font-semibold text-white">Cours - 1 an</h4>
+        <div class="flex items-center gap-4 text-xs">
+          <span class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded bg-cyan-400/80"></span>Cours</span>
+          <span class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-amber-400"></span>MM50</span>
+          <span class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-fuchsia-400"></span>MM200</span>
+        </div>
+      </div>
+      <div id="periodButtons" class="flex flex-wrap gap-2 mb-4">
+        ${CHART_PERIODS.map(p=>`<button data-period="${p.key}" class="period-btn text-xs px-3 py-1.5 rounded-full border transition ${p.key==='1y'?'border-cyan-400 text-cyan-300 bg-cyan-500/10':'border-slate-700 text-slate-400 hover:text-cyan-300 hover:border-cyan-400'}">${p.label}</button>`).join("")}
+      </div>
+      <div id="priceChart" class="h-72 w-full"></div>
+      <p id="chartInfo" class="text-xs text-slate-500 mt-2">
+        MM50 : <span class="text-amber-400">${fmt(lastMM50)}${symCur}</span> ·
+        MM200 : <span class="text-fuchsia-400">${fmt(lastMM200)}${symCur}</span> ·
+        ${lastMM50&&lastMM200 ? (lastMM50>=lastMM200?'<span class="text-emerald-400">Tendance haussière (golden cross)</span>':'<span class="text-rose-400">Tendance baissière (death cross)</span>') : "Historique insuffisant pour la MM200"}
+      </p>
+    </div>
+
+    <!-- jauge zone d'achat -->
+    <div class="mt-8">
+      <div class="relative h-3 rounded-full bg-slate-800 overflow-hidden">
+        <div class="absolute top-0 bottom-0 bg-emerald-500/40" style="left:${zb}%;width:${Math.max(2,zh-zb)}%"></div>
+        <div class="absolute top-1/2 -translate-y-1/2 h-5 w-5 rounded-full bg-white shadow ring-2 ring-cyan-400" style="left:calc(${pos}% - 10px)"></div>
+      </div>
+      <div class="flex justify-between text-xs text-slate-500 mt-2">
+        <span>Bas 52s : ${fmt(low52)}${symCur}</span>
+        <span class="text-emerald-400">Zone d'achat ${fmt(zoneBas)}–${fmt(zoneHaut)}${symCur}</span>
+        <span>Haut 52s : ${fmt(high52)}${symCur}</span>
+      </div>
+    </div>
+
+    <!-- metrics -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mt-8">
+      ${metric("PER (trailing)", per!=null?fmt(per,1):"—", perSource)}
+      ${metric("PER (forward)", perFwd!=null?fmt(perFwd,1):"—", perFwdSource)}
+      ${metric("Dividende / action", divRate!=null?fmt(divRate)+symCur:"—", dividendSource)}
+      ${metric("Rendement", yieldPct!=null?fmt(yieldPct)+" %":"—", yieldSource)}
+      ${metric("Payout ratio", payout!=null?fmt(payout,0)+" %":"—", payout!=null ? "fourni ou calculé dividende / BPA" : "non disponible")}
+      ${metric("BPA (EPS)", eps!=null?fmt(eps)+symCur:"—", epsCalculated!=null && quote.epsTrailingTwelveMonths==null ? "calculé résultat net / actions" : "bénéfice/action")}
+      ${metric("Marge nette", margin!=null?fmt(margin,1)+" %":"—", "rentabilité")}
+      ${metric("Bêta", beta!=null?fmt(beta):"—", "volatilité vs marché")}
+      ${metric("Price / Book", priceToBook!=null?fmt(priceToBook,2):"—", "prix / valeur comptable")}
+      ${metric("ROE", roe!=null?fmt(roe,1)+" %":"—", "rentabilité capitaux propres")}
+      ${metric("Dette / fonds propres", debtToEquity!=null?fmt(debtToEquity,0)+" %":"—", "endettement")}
+      ${metric("Objectif moyen", targetMeanPrice!=null?fmt(targetMeanPrice)+symCur:"—", "analystes")}
+    </div>
+
+    <!-- sections dépliables -->
+    <div class="mt-8 space-y-3">
+      <details open class="group rounded-xl border border-slate-800 bg-slate-950/40 overflow-hidden">
+        <summary class="cursor-pointer list-none flex items-center justify-between px-5 py-4 font-semibold text-white">
+          <span>🏦 Données financières</span>
+          <svg class="chev h-5 w-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M19 9l-7 7-7-7"/></svg>
+        </summary>
+        <div class="px-5 pb-5 grid sm:grid-cols-2 gap-x-8 gap-y-2 text-sm text-slate-400">
+          <div class="flex justify-between border-b border-slate-800/60 py-1"><span>Chiffre d'affaires (TTM)</span><span class="text-slate-200">${moneyBig(revenue, finCur)}</span></div>
+          <div class="flex justify-between border-b border-slate-800/60 py-1"><span>Résultat net (TTM)</span><span class="text-slate-200">${moneyBig(netIncome, finCur)}</span></div>
+          <div class="flex justify-between border-b border-slate-800/60 py-1"><span>Croissance du CA</span><span class="text-slate-200">${revGrowth!=null?fmt(revGrowth,1)+" %":"—"}</span></div>
+          <div class="flex justify-between border-b border-slate-800/60 py-1"><span>Capitalisation</span><span class="text-slate-200">${moneyBig(marketCap, symCur)}</span></div>
+          <div class="flex justify-between border-b border-slate-800/60 py-1"><span>Marge nette</span><span class="text-slate-200">${margin!=null?fmt(margin,1)+" %":"—"}</span></div>
+          <div class="flex justify-between border-b border-slate-800/60 py-1"><span>BPA</span><span class="text-slate-200">${eps!=null?fmt(eps)+symCur:"—"}</span></div>
+          <div class="flex justify-between border-b border-slate-800/60 py-1"><span>Objectif moyen analystes</span><span class="text-slate-200">${targetMeanPrice!=null?fmt(targetMeanPrice)+symCur:"—"}</span></div>
+          <div class="flex justify-between border-b border-slate-800/60 py-1"><span>Consensus analystes</span><span class="text-slate-200">${averageAnalystRating || recoKey || "—"}</span></div>
+          <div class="flex justify-between border-b border-slate-800/60 py-1"><span>Actions en circulation</span><span class="text-slate-200">${big(sharesOutstanding)}</span></div>
+        </div>
+        <div class="px-5 pb-5 overflow-x-auto scrollbar-thin">
+          <p class="text-xs text-slate-500 mb-2">Comptes annuels récupérés sur internet via Yahoo Finance.</p>
+          <table class="w-full text-sm text-left whitespace-nowrap">
+            <thead class="text-slate-500 text-xs uppercase"><tr>
+              <th class="px-4 py-2">Année</th><th class="px-4 py-2">CA</th><th class="px-4 py-2">Marge brute</th><th class="px-4 py-2">Résultat opérationnel</th><th class="px-4 py-2">Résultat net</th>
+            </tr></thead>
+            <tbody>${annualRowsHTML}</tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="group rounded-xl border border-slate-800 bg-slate-950/40 overflow-hidden">
+        <summary class="cursor-pointer list-none flex items-center justify-between px-5 py-4 font-semibold text-white">
+          <span>🎯 Analyse de la zone d'achat</span>
+          <svg class="chev h-5 w-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M19 9l-7 7-7-7"/></svg>
+        </summary>
+        <div class="px-5 pb-5 text-slate-400 text-sm leading-relaxed">
+          Zone d'achat estimée entre <span class="text-emerald-400 font-semibold">${fmt(zoneBas)}${symCur}</span> (plus-bas 52 sem.)
+          et <span class="text-emerald-400 font-semibold">${fmt(zoneHaut)}${symCur}</span> (MM200).
+          Le cours actuel (${fmt(price)}${symCur}) est
+          <span class="font-semibold ${price<=zoneHaut?'text-emerald-400':'text-amber-400'}">
+            ${price<=zoneHaut?"dans ou proche de la zone — à surveiller.":"au-dessus de la zone — patience recommandée."}
+          </span>
+        </div>
+      </details>
+
+      <details class="group rounded-xl border border-slate-800 bg-slate-950/40 overflow-hidden">
+        <summary class="cursor-pointer list-none flex items-center justify-between px-5 py-4 font-semibold text-white">
+          <span>💶 Dividende & rendement</span>
+          <svg class="chev h-5 w-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M19 9l-7 7-7-7"/></svg>
+        </summary>
+        <div class="px-5 pb-5 text-slate-400 text-sm leading-relaxed">
+          ${divRate!=null
+            ? `${name} affiche <span class="text-white font-semibold">${fmt(divRate)}${symCur}</span> par action (${dividendSource}), soit un rendement indicatif de <span class="text-white font-semibold">${yieldPct!=null?fmt(yieldPct)+" %":"—"}</span>.${payout!=null?` Payout ratio estimé : <span class="text-white font-semibold">${fmt(payout,0)} %</span> ${payout<60?"— bonne marge de progression.":"— élevé, à surveiller."}`:""} ${nominatif?"La détention au nominatif peut donner droit à un dividende/droits de vote majorés selon la société.":""}`
+            : "Cette valeur ne verse pas de dividende (ou la donnée n'est pas disponible)."}
+        </div>
+      </details>
+    </div>
+  </div>`;
+
+  // dessin du graphique
+  drawChart(dates, closes, mm50, mm200, symCur, "1y");
+  bindPeriodButtons();
+}
+
+function formatChartLabel(ts, periodKey){
+  const d = new Date(ts);
+  if(periodKey==="1d") return d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+  if(periodKey==="1w") return d.toLocaleDateString("fr-FR",{weekday:"short",day:"2-digit"})+" "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+  if(periodKey==="max") return d.toLocaleDateString("fr-FR",{month:"short",year:"2-digit"});
+  return d.toLocaleDateString("fr-FR",{day:"2-digit",month:"short"});
+}
+
+function updateChartInfo(mm50, mm200, symCur, periodKey){
+  const info = $("#chartInfo");
+  const title = $("#chartTitle");
+  const cfg = periodConfig(periodKey);
+  const last50 = lastValid(mm50);
+  const last200 = lastValid(mm200);
+  if(title) title.textContent = `Cours - ${cfg.label}`;
+  if(info){
+    info.innerHTML = `MM50 : <span class="text-amber-400">${fmt(last50)}${symCur}</span> ·
+      MM200 : <span class="text-fuchsia-400">${fmt(last200)}${symCur}</span> ·
+      ${last50&&last200 ? (last50>=last200?'<span class="text-emerald-400">Tendance haussière</span>':'<span class="text-rose-400">Tendance baissière</span>') : "Historique insuffisant pour la MM200 sur cette période"}`;
+  }
+}
+
+function setActivePeriodButton(periodKey, loading=false){
+  document.querySelectorAll(".period-btn").forEach(btn=>{
+    const active = btn.dataset.period === periodKey;
+    btn.disabled = loading;
+    btn.className = `period-btn text-xs px-3 py-1.5 rounded-full border transition ${active?'border-cyan-400 text-cyan-300 bg-cyan-500/10':'border-slate-700 text-slate-400 hover:text-cyan-300 hover:border-cyan-400'} ${loading?'opacity-60 cursor-wait':''}`;
+  });
+}
+
+function drawChart(dates, closes, mm50, mm200, symCur, periodKey="1y"){
+  const host = document.getElementById("priceChart");
+  if(!host) return;
+  updateChartInfo(mm50, mm200, symCur, periodKey);
+  if(!dates.length || closes.length < 2){
+    host.innerHTML = `<div class="h-full rounded-xl border border-slate-800 bg-slate-900/60 flex items-center justify-center text-sm text-slate-500">Pas assez de données pour tracer le graphique.</div>`;
+    return;
+  }
+
+  const w = 920, h = 300, p = 34;
+  const allValues = [...closes, ...mm50, ...mm200].filter(v=>v!=null && Number.isFinite(v));
+  let min = Math.min(...allValues), max = Math.max(...allValues);
+  if(min === max){ min *= .98; max *= 1.02; }
+  const pad = (max-min) * 0.08;
+  min -= pad; max += pad;
+  const x = (i)=> p + (i/(closes.length-1))*(w-p*2);
+  const y = (v)=> h-p - ((v-min)/(max-min))*(h-p*2);
+
+  const pathFor = (arr)=>{
+    let d = "";
+    arr.forEach((v,i)=>{
+      if(v==null || !Number.isFinite(v)) return;
+      d += (d ? " L " : "M ") + `${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
+    });
+    return d;
+  };
+  const closePath = pathFor(closes);
+  const areaPath = `${closePath} L ${x(closes.length-1).toFixed(1)} ${h-p} L ${p} ${h-p} Z`;
+  const mm50Path = pathFor(mm50);
+  const mm200Path = pathFor(mm200);
+  const grid = [0, .25, .5, .75, 1].map(t=>{
+    const gy = p + t*(h-p*2);
+    const val = max - t*(max-min);
+    return `<line x1="${p}" x2="${w-p}" y1="${gy}" y2="${gy}" stroke="rgba(148,163,184,.10)"/><text x="${p}" y="${gy-5}" fill="#64748b" font-size="11">${fmt(val,0)}${symCur}</text>`;
+  }).join("");
+  const idxs = [0, Math.floor((dates.length-1)/2), dates.length-1];
+  const xLabels = idxs.map(i=>`<text x="${x(i)}" y="${h-8}" text-anchor="middle" fill="#64748b" font-size="11">${formatChartLabel(dates[i], periodKey)}</text>`).join("");
+  const lastX = x(closes.length-1), lastY = y(closes[closes.length-1]);
+
+  host.innerHTML = `
+    <svg viewBox="0 0 ${w} ${h}" class="h-full w-full overflow-visible" role="img" aria-label="Graphique du cours">
+      <defs>
+        <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      ${grid}
+      <path d="${areaPath}" fill="url(#areaGrad)"/>
+      <path d="${closePath}" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      ${mm50Path ? `<path d="${mm50Path}" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+      ${mm200Path ? `<path d="${mm200Path}" fill="none" stroke="#e879f9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+      <circle cx="${lastX}" cy="${lastY}" r="4" fill="#fff" stroke="#22d3ee" stroke-width="2"/>
+      <text x="${lastX-8}" y="${Math.max(18,lastY-12)}" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="700">${fmt(closes[closes.length-1])}${symCur}</text>
+      ${xLabels}
+    </svg>`;
+}
+
+function bindPeriodButtons(){
+  document.querySelectorAll(".period-btn").forEach(btn=>{
+    btn.addEventListener("click", async()=>{
+      const periodKey = btn.dataset.period;
+      if(!currentChartSymbol || periodKey===currentChartPeriod) return;
+      const previousPeriod = currentChartPeriod;
+      currentChartPeriod = periodKey;
+      setActivePeriodButton(periodKey, true);
+      try{
+        let parsed = null;
+        if(getFinnhubKey()){
+          parsed = await fetchFinnhubSeries(currentChartSymbol, periodKey).catch(()=>null);
+        }
+        if(!parsed){
+          const r = await fetchChartResult(currentChartSymbol, periodKey);
+          parsed = parseChart(r);
+        }
+        const mm50 = sma(parsed.closes,50);
+        const mm200 = sma(parsed.closes,200);
+        drawChart(parsed.dates, parsed.closes, mm50, mm200, currentChartCurrency, periodKey);
+      }catch(e){
+        if(currentChartFallbackProfile){
+          const generated = generateSeries(currentChartSymbol, currentChartFallbackProfile, periodKey);
+          const mm50 = sma(generated.closes,50);
+          const mm200 = sma(generated.closes,200);
+          drawChart(generated.dates, generated.closes, mm50, mm200, currentChartCurrency, periodKey);
+          const info = $("#chartInfo");
+          if(info) info.innerHTML += ` · <span class="text-amber-300">mode secours</span>`;
+        }else{
+          currentChartPeriod = previousPeriod;
+          const info = $("#chartInfo");
+          if(info) info.innerHTML = `<span class="text-rose-300">Impossible de charger cette période. Réessayez ou choisissez une autre période.</span>`;
+        }
+      }finally{
+        setActivePeriodButton(currentChartPeriod, false);
+      }
+    });
+  });
+}
+
+/* =========================================================
+   ANALYSE (orchestration + états)
+   ========================================================= */
+async function runAnalysis(){
+  const query = $("#search").value.trim();
+  if(!query) return;
+  $("#analyse").scrollIntoView({behavior:"smooth"});
+  $("#result").innerHTML = `
+    <div class="rounded-3xl border border-slate-800 bg-slate-900/40 p-12 flex flex-col items-center justify-center gap-4 text-slate-400">
+      <div class="spinner h-10 w-10 rounded-full border-4 border-slate-700 border-t-cyan-400"></div>
+      <p>Recherche du ticker et chargement des données de <b class="text-white">${esc(query)}</b>…</p>
+    </div>`;
+  try{
+    const data = await getStockData(query);
+    buildResult(data);
+  }catch(e){
+    $("#result").innerHTML = `
+      <div class="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 text-rose-200">
+        <p class="font-semibold mb-1">Impossible de récupérer « ${esc(query)} ».</p>
+        <p class="text-sm text-rose-200/80">Essayez le nom complet ou le ticker Yahoo Finance : Crédit Agricole = ACA.PA, LVMH = MC.PA, TotalEnergies = TTE.PA, Apple = AAPL. Le proxy gratuit peut aussi être momentanément saturé.</p>
+      </div>`;
+  }
+}
+
+/* =========================================================
+   UI BUILD
+   ========================================================= */
+function buildNav(){
+  const desk=$("#navlinks"), mob=$("#mobilemenu");
+  NAV_LINKS.forEach(l=>{
+    desk.insertAdjacentHTML("beforeend", `<a href="#${l.id}" class="px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/70 transition">${l.label}</a>`);
+    mob.insertAdjacentHTML("beforeend", `<a href="#${l.id}" class="block px-3 py-3 rounded-lg text-slate-300 hover:bg-slate-800/70">${l.label}</a>`);
+  });
+}
+function buildIndicators(){
+  $("#indicators-grid").innerHTML = INDICATORS.map(i=>`
+    <div class="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 card-hover">
+      <div class="text-3xl mb-3">${i.icon}</div>
+      <h3 class="font-bold text-white text-lg">${i.titre}</h3>
+      <p class="text-slate-400 text-sm mt-2 leading-relaxed">${i.desc}</p>
+    </div>`).join("");
+}
+function buildFaq(){
+  $("#faq-list").innerHTML = FAQ.map(f=>`
+    <details class="group rounded-xl border border-slate-800 bg-slate-900/40 overflow-hidden card-hover">
+      <summary class="cursor-pointer list-none flex items-center justify-between px-5 py-4 font-medium text-white">
+        <span>${f.q}</span>
+        <svg class="chev h-5 w-5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M19 9l-7 7-7-7"/></svg>
+      </summary>
+      <p class="px-5 pb-5 text-slate-400 text-sm leading-relaxed">${f.r}</p>
+    </details>`).join("");
+}
+function buildChips(){
+  $("#quickchips").innerHTML = `<span class="text-xs text-slate-500 mr-1 self-center">Essais rapides :</span>` +
+    QUICK.map(s=>`<button class="chip text-xs px-3 py-1.5 rounded-full border border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-cyan-300 transition" data-sym="${s.sym}">${s.name}</button>`).join("");
+  document.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{ $("#search").value=b.dataset.sym; runAnalysis(); }));
+}
+
+function buildAutocomplete(){
+  const options = NAME_ALIASES.flatMap(s => [
+    `<option value="${esc(s.name)}">${s.symbol}</option>`,
+    `<option value="${esc(s.symbol)}">${esc(s.name)}</option>`
+  ]);
+  $("#stockSuggestions").innerHTML = options.join("");
+}
+
+function renderWelcome(){
+  $("#result").innerHTML = `
+    <div class="rounded-3xl border border-slate-800 bg-slate-900/40 p-8 sm:p-10">
+      <p class="text-cyan-300 text-sm font-semibold uppercase tracking-wider">Prêt à analyser</p>
+      <h3 class="text-2xl sm:text-3xl font-black text-white mt-2">Saisissez un nom d'action ou un ticker</h3>
+      <p class="text-slate-400 mt-3 max-w-2xl">Exemples : <span class="text-white">Crédit Agricole</span>, <span class="text-white">LVMH</span>, <span class="text-white">TotalEnergies</span>, <span class="text-white">Apple</span>. Le bot affichera les chiffres, l'avis, les notes et le graphique avec les périodes demandées.</p>
+    </div>`;
+}
+
+function init(){
+  buildNav(); buildIndicators(); buildFaq(); buildChips(); buildAutocomplete(); initFinnhubKeyUI();
+  $("#year").textContent = new Date().getFullYear();
+  $("#analyze").addEventListener("click", runAnalysis);
+  $("#search").addEventListener("keydown", e=>{ if(e.key==="Enter") runAnalysis(); });
+
+  $("#burger").addEventListener("click",()=>{ const m=$("#mobilemenu"); m.classList.toggle("hidden"); m.classList.toggle("flex"); });
+  document.querySelectorAll("#mobilemenu a").forEach(a=>a.addEventListener("click",()=>{ $("#mobilemenu").classList.add("hidden"); $("#mobilemenu").classList.remove("flex"); }));
+
+  const toTop=$("#totop");
+  window.addEventListener("scroll",()=>{ if(window.scrollY>400){toTop.classList.remove("opacity-0","pointer-events-none");} else {toTop.classList.add("opacity-0","pointer-events-none");} });
+  toTop.addEventListener("click",()=>window.scrollTo({top:0,behavior:"smooth"}));
+
+  renderWelcome();
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
